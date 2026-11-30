@@ -4,11 +4,12 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Comparator;
+import java.util.function.IntPredicate;
 
 /**
  * The result of a comparison as a constant, instead of the sign of an {@code int}.
  */
-public enum Comparison {
+public enum Comparison implements IntPredicate {
     /**
      * The tested value is less than the other one.
      */
@@ -101,5 +102,40 @@ public enum Comparison {
     @Contract(pure = true)
     public static <$Type> boolean is(@NotNull Comparator<? super $Type> comparator, @NotNull $Type tested, @NotNull Comparison expected, @NotNull $Type against) {
         return of(comparator, tested, against) == expected;
+    }
+
+    /**
+     * Checks how a signum compares to this comparison.
+     * @param otherSignum the signum of the other comparison
+     * @return {@code true} if {@code otherSignum} matches this comparison's signum
+     */
+    @Override
+    public boolean test(int otherSignum) {
+        return signum == Integer.signum(otherSignum);
+    }
+
+    /**
+     * Checks how a value compares to another one by its natural order.
+     * @param <$Type> the type of the values
+     * @param tested the value to test
+     * @param against the value to compare with
+     * @return {@code true} if {@code tested} compares to {@code against} as this comparison
+     */
+    @Contract(pure = true)
+    public <$Type> boolean test(@NotNull Comparable<? super $Type> tested, @NotNull $Type against) {
+        return is(tested, this, against);
+    }
+
+    /**
+     * Checks how a value compares to another one with a comparator.
+     * @param <$Type> the type of the values
+     * @param comparator the comparator
+     * @param tested the value to test
+     * @param against the value to compare with
+     * @return {@code true} if {@code tested} compares to {@code against} as this comparison
+     */
+    @Contract(pure = true)
+    public <$Type> boolean test(@NotNull Comparator<? super $Type> comparator, @NotNull $Type tested, @NotNull $Type against) {
+        return is(comparator, tested, this, against);
     }
 }
