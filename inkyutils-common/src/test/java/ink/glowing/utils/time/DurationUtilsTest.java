@@ -64,7 +64,8 @@ public class DurationUtilsTest {
                 arguments(Duration.ZERO, "0"),
                 arguments(Duration.ofMinutes(90), "1h 30m"),
                 arguments(Duration.ofDays(1).plusSeconds(5).plusNanos(7), "1d 5s 7ns"),
-                arguments(Duration.ofMillis(-1500), "-1s -500ms")
+                arguments(Duration.ofMillis(-1500), "-1s -500ms"),
+                arguments(DurationUtils.MIN_DURATION, DurationUtils.serializeDuration(DurationUtils.SAFE_MIN_DURATION))
         );
     }
 

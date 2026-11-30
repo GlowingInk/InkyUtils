@@ -1,5 +1,6 @@
 package ink.glowing.utils.time;
 
+import ink.glowing.utils.Comparison;
 import ink.glowing.utils.hash.CaseInsensitive;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -10,6 +11,7 @@ import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.time.temporal.TemporalUnit;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.StringTokenizer;
@@ -30,6 +32,19 @@ public final class DurationUtils {
     public static final Duration MAX_DURATION = Duration.ofSeconds(Long.MAX_VALUE, 999_999_999);
 
     /**
+     * The most negative {@link Duration}: {@link Long#MIN_VALUE} seconds and 0 nanoseconds.
+     */
+    public static final Duration MIN_DURATION = Duration.ofSeconds(Long.MIN_VALUE);
+
+    /**
+     * The most negative {@link Duration} that can be negated without overflowing:
+     * {@link Long#MIN_VALUE} seconds and 1 nanosecond. Same as {@link #MAX_DURATION}{@code .negated()}.
+     */
+    public static final Duration SAFE_MIN_DURATION = MAX_DURATION.negated();
+
+    private static final String SAFE_MIN_DURATION_STRING = SAFE_MIN_DURATION.getSeconds() + "s " + SAFE_MIN_DURATION.getNano() + "ns";
+
+    /**
      * {@link #DEFAULT_UNITS} as a map.
      */
     public static final @Unmodifiable Map<String, TemporalUnit> DEFAULT_UNITS_MAP = unmodifiable(CaseInsensitive.newLinkedMap(Map.of(
@@ -46,7 +61,15 @@ public final class DurationUtils {
      * The units used by {@link #parseDuration(String)} and {@link #parseDurationStrict(String)}: {@code ns}, {@code ms},
      * {@code s}, {@code m}, {@code h} and {@code d}, and an empty suffix counts as seconds. Case-insensitive.
      */
-    public static final Function<String, @Nullable TemporalUnit> DEFAULT_UNITS = DEFAULT_UNITS_MAP::get;
+    public static final Function<String, @Nullable TemporalUnit> DEFAULT_UNITS = unit -> switch (unit.toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT)) {
+        case "ns" -> ChronoUnit.NANOS;
+        case "ms" -> ChronoUnit.MILLIS;
+        case "s", "" -> ChronoUnit.SECONDS;
+        case "m" -> ChronoUnit.MINUTES;
+        case "h" -> ChronoUnit.HOURS;
+        case "d" -> ChronoUnit.DAYS;
+        default -> null;
+    };
 
     /**
      * Checks whether at least the required duration has passed between two points in time.
@@ -155,12 +178,35 @@ public final class DurationUtils {
      * e.g. {@code "-1h -30m"}. The result can be parsed back by {@link #parseDurationStrict(String)}.
      * @param duration the duration to format
      * @return the formatted duration
-     * @throws ArithmeticException if the duration is {@code Long.MIN_VALUE} seconds, which cannot be negated
+     * @throws ArithmeticException if the duration is {@link #MIN_DURATION}, which cannot be negated
+     */
+    @Contract(pure = true)
+    public static @NotNull String serializeDurationStrict(@NotNull Duration duration) {
+        return _serializeDuration(duration, true);
+    }
+
+    /**
+     * Formats a duration like {@link #serializeDurationStrict(Duration)}, but does not throw for
+     * {@link #MIN_DURATION}. That value is formatted directly as seconds instead.
+     * @param duration the duration to format
+     * @return the formatted duration
      */
     @Contract(pure = true)
     public static @NotNull String serializeDuration(@NotNull Duration duration) {
+        return _serializeDuration(duration, false);
+    }
+
+    @Contract(pure = true)
+    private static @NotNull String _serializeDuration(@NotNull Duration duration, boolean strict) {
         if (duration.isZero()) return "0";
-        if (duration.isNegative()) return "-" + serializeDuration(duration.negated()).replace(" ", " -"); // otherwise -1ms would be "-1s 999ms"
+        if (duration.isNegative()) return switch (Comparison.of(duration, SAFE_MIN_DURATION)) {
+            case ABOVE -> "-" + _serializeDuration(duration.negated(), strict).replace(" ", " -");
+            case EQUAL -> SAFE_MIN_DURATION_STRING;
+            case BELOW -> {
+                if (strict) throw new ArithmeticException("Duration cannot be negated: " + duration);
+                yield SAFE_MIN_DURATION_STRING;
+            }
+        };
 
         StringBuilder durationStr = new StringBuilder();
 
