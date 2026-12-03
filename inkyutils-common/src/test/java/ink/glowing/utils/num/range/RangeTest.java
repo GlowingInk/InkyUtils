@@ -1,4 +1,4 @@
-package ink.glowing.utils.num;
+package ink.glowing.utils.num.range;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -20,14 +20,7 @@ public class RangeTest {
             "'[1e3, 9999999999]', '[1000.0, 9999999999]'",
             "'[1, ]', '[1, )'",
             "'[,]', '(, )'",
-            "'[-1e999, 1e999]', '(, )'",
-            "'[1, 3) U (5, 7]', '[1, 3) U (5, 7]'",
-            "'(5, 7] U [1, 3)', '[1, 3) U (5, 7]'",
-            "'[1, 3] U (3, 5]', '[1, 5]'",
-            "'[1, 3) U (3, 5]', '[1, 3) U (3, 5]'",
-            "'[1, 4] U [2, 3]', '[1, 4]'",
-            "'[7, 1] U [1, 2]', '[1, 2]'",
-            "'[-1, -0.0] U [0.0, 1]', '[-1, 1]'"
+            "'[-1e999, 1e999]', '(, )'"
     })
     public void testParse(String input, String expected) {
         assertEquals(expected, Range.parse(input).toString());
@@ -37,28 +30,27 @@ public class RangeTest {
     @ValueSource(strings = {"", ",", "1, 2", "[1, 2", "1, 2]", "[1 2]", "[1, 2, 3]", "{1, 2}", "[1, x]", "[0x10, 1]", "[1e999, ]", "[, -1e999]", "[1, 2] U", "[1, 2] U [1, x]"})
     public void testParseInvalid(String input) {
         assertSame(Range.EMPTY, Range.parse(input));
-        assertSame(Range.EMPTY, Range.Interval.parse(input));
     }
 
     private static Stream<Arguments> ofData() {
         return Stream.of(
                 arguments(
-                        Range.Interval.parse("[1, 7)"),
+                        Range.parse("[1, 7)"),
                         Bound.inclusive(1),
                         Bound.exclusive(7)
                 ),
                 arguments(
-                        Range.Interval.parse("(0.5, 2.5]"),
+                        Range.parse("(0.5, 2.5]"),
                         Bound.exclusive(0.5),
                         Bound.inclusive(2.5)
                 ),
                 arguments(
-                        Range.Interval.parse("(, 3]"),
+                        Range.parse("(, 3]"),
                         Bound.infinite(),
                         Bound.inclusive(3)
                 ),
                 arguments(
-                        Range.Interval.parse("[,]"),
+                        Range.parse("[,]"),
                         Bound.infinite(),
                         Bound.infinite()
                 ),
@@ -78,17 +70,17 @@ public class RangeTest {
                         Bound.inclusive(Double.POSITIVE_INFINITY)
                 ),
                 arguments(
-                        Range.Interval.parse("[1, 1]"),
+                        Range.parse("[1, 1]"),
                         Bound.inclusive(1),
                         Bound.inclusive(1)
                 ),
                 arguments(
-                        Range.Interval.parse("[9007199254740993, 9007199254740993]"),
+                        Range.parse("[9007199254740993, 9007199254740993]"),
                         Bound.inclusive(9007199254740993L),
                         Bound.inclusive(9007199254740993L)
                 ),
                 arguments(
-                        Range.Interval.parse("(1, 2)"),
+                        Range.parse("(1, 2)"),
                         Bound.exclusive(1),
                         Bound.exclusive(2)
                 )
@@ -165,8 +157,6 @@ public class RangeTest {
             "'[, 9007199254740993)', 9007199254740992, true",
             "'(9007199254740992.0, ]', 9007199254740993, true",
             "'[0, 1e30)', 9223372036854775807, true",
-            "'[1, 3) U (5, 7]', 3, false",
-            "'[1, 3) U (5, 7]', 6, true",
             "'(-1e30, 0]', -9223372036854775808, true"
     })
     public void testContains(String range, long value, boolean expected) {
@@ -206,9 +196,7 @@ public class RangeTest {
             "'[1, 2]', '[1, x]', false",
             "'[-1e999, 1e999]', '[,]', true",
             "'[1e999, ]', '[,]', false",
-            "'[1e999, ]', '[1, x]', true",
-            "'[1, 2] U [3, 4]', '[1.0, 2.0] U [3.0, 4.0]', true",
-            "'[1, 2] U [3, 4]', '[1, 2]', false"
+            "'[1e999, ]', '[1, x]', true"
     })
     public void testMatches(String left, String right, boolean expected) {
         assertEquals(expected, Range.parse(left).matches(Range.parse(right)));

@@ -1,11 +1,13 @@
-package ink.glowing.utils.num;
+package ink.glowing.utils.num.range;
 
 import ink.glowing.utils.Matchable;
+import ink.glowing.utils.num.NumberUtils;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * One side of a {@link Range.Interval}: a bound value that is either inclusive or exclusive, an {@link Infinite} side,
+ * One side of a {@link Range}: a bound value that is either inclusive or exclusive, an {@link Infinite} side,
  * or an {@link Invalid} one that admits nothing.
  * <p>
  * Methods that depend on the side take {@code upper}, which is {@code true} for the upper bound of an interval
@@ -81,6 +83,46 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
         return Infinite.INSTANCE;
     }
 
+    /**
+     * Parses a bound value like {@code 6.5}. A blank string is an {@linkplain #infinite() infinite} bound.
+     * @param str the string to parse
+     * @param inclusive whether the bound value is in the range
+     * @return the parsed bound, or {@link Invalid} if the string is not a number
+     */
+    @Contract(pure = true)
+    static @NotNull Bound parse(@NotNull String str, boolean inclusive) {
+        return parse(str, inclusive, Invalid.INSTANCE);
+    }
+
+    /**
+     * Parses a bound value like {@code 6.5}. A blank string is an {@linkplain #infinite() infinite} bound.
+     * @param str the string to parse
+     * @param inclusive whether the bound value is in the range
+     * @param fallback the bound to return if the string is not a number
+     * @return the parsed bound, or {@code fallback}
+     */
+    @Contract(value = "_, _, !null -> !null", pure = true)
+    static @Nullable Bound parse(@NotNull String str, boolean inclusive, @Nullable Bound fallback) {
+        String bound = str.strip();
+        if (bound.isEmpty()) return Infinite.INSTANCE;
+        Number value = NumberUtils.parseNumber(bound, null);
+        return value == null ? fallback : of(value, inclusive);
+    }
+
+    /**
+     * Parses a bound value like {@code 6.5}. A blank string is an {@linkplain #infinite() infinite} bound.
+     * @param str the string to parse
+     * @param inclusive whether the bound value is in the range
+     * @return the parsed bound
+     * @throws IllegalArgumentException if the string is not a number
+     */
+    @Contract(pure = true)
+    static @NotNull Bound parseStrict(@NotNull String str, boolean inclusive) {
+        Bound bound = parse(str, inclusive, null);
+        if (bound == null) throw new IllegalArgumentException("Invalid bound: " + str);
+        return bound;
+    }
+
     private static @NotNull Bound of(@NotNull Number value, boolean inclusive) {
         return switch (value) {
             case Byte _, Short _, Integer _, Long _ -> new OfLong(value.longValue(), inclusive);
@@ -139,6 +181,14 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
     double toDouble(boolean upper);
 
     /**
+     * Returns the bound as a {@link Long} or a {@link Double}.
+     * @param upper whether this is the upper bound
+     * @return the bound value
+     */
+    @Contract(pure = true)
+    @NotNull Number toNumber(boolean upper);
+
+    /**
      * Returns whether any {@code int} is on the inner side of this bound.
      * @param upper whether this is the upper bound
      * @return {@code true} if this bound admits an {@code int}
@@ -188,6 +238,14 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
     double effectiveDouble(boolean upper);
 
     /**
+     * Returns the number closest to the bound on the inner side of this bound, as a {@link Long} or a {@link Double}.
+     * @param upper whether this is the upper bound
+     * @return the closest admitted number
+     */
+    @Contract(pure = true)
+    @NotNull Number effectiveNumber(boolean upper);
+
+    /**
      * A {@code long} bound.
      * @param value the bound value
      * @param inclusive whether the bound value is in the range
@@ -200,6 +258,11 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
 
         @Override
         public double toDouble(boolean upper) {
+            return value;
+        }
+
+        @Override
+        public @NotNull Number toNumber(boolean upper) {
             return value;
         }
 
@@ -220,6 +283,12 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
             int comparison = NumberUtils.compare(value, rounded);
             if (comparison == 0 ? inclusive : upper == comparison > 0) return rounded;
             return upper ? Math.nextDown(rounded) : Math.nextUp(rounded);
+        }
+
+        @Override
+        public @NotNull Number effectiveNumber(boolean upper) {
+            if (hasLong(upper)) return effectiveLong(upper);
+            return effectiveDouble(upper);
         }
 
         @Override
@@ -264,6 +333,11 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
         }
 
         @Override
+        public @NotNull Number toNumber(boolean upper) {
+            return value;
+        }
+
+        @Override
         public boolean hasLong(boolean upper) {
             return upper ? (inclusive ? value >= Long.MIN_VALUE : value > Long.MIN_VALUE) : value < -(double) Long.MIN_VALUE;
         }
@@ -278,6 +352,11 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
         @Override
         public double effectiveDouble(boolean upper) {
             return inclusive ? value : upper ? Math.nextDown(value) : Math.nextUp(value);
+        }
+
+        @Override
+        public @NotNull Number effectiveNumber(boolean upper) {
+            return effectiveDouble(upper);
         }
 
         @Override
@@ -320,6 +399,11 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
         }
 
         @Override
+        public @NotNull Number toNumber(boolean upper) {
+            return toDouble(upper);
+        }
+
+        @Override
         public boolean hasLong(boolean upper) {
             return true;
         }
@@ -335,6 +419,11 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
         }
 
         @Override
+        public @NotNull Number effectiveNumber(boolean upper) {
+            return toDouble(upper);
+        }
+
+        @Override
         public boolean matches(@NotNull Bound other) {
             return other == this;
         }
@@ -346,8 +435,8 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
     }
 
     /**
-     * A side that admits nothing, from a {@code NaN} value or an infinity on the opposite side
-     * of a {@link Range.Interval}.
+     * A side that admits nothing, from a {@code NaN} value, an infinity on the opposite side
+     * of a {@link Range} or a string {@link Bound#parse(String, boolean)} can't read.
      * Both sides of {@link Range#EMPTY} are invalid.
      */
     enum Invalid implements Bound {
@@ -372,6 +461,11 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
         }
 
         @Override
+        public @NotNull Number toNumber(boolean upper) {
+            return toDouble(upper);
+        }
+
+        @Override
         public boolean hasLong(boolean upper) {
             return false;
         }
@@ -383,6 +477,11 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
 
         @Override
         public double effectiveDouble(boolean upper) {
+            return Double.NaN;
+        }
+
+        @Override
+        public @NotNull Number effectiveNumber(boolean upper) {
             return Double.NaN;
         }
 
