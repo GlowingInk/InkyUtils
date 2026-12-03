@@ -1,6 +1,6 @@
 package ink.glowing.utils.params;
 
-import ink.glowing.utils.builder.ComposerBase;
+import ink.glowing.utils.ObjectComposer;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenCustomHashMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -15,7 +15,7 @@ import static ink.glowing.utils.params.ParameterHelper.orMissing;
 final class ParameterEditorImpl {
     private ParameterEditorImpl() { }
 
-    static final class OfListImpl extends ComposerBase<Parameter> implements ParameterEditor.OfList {
+    static final class OfListImpl extends ObjectComposer.Base<Parameter> implements ParameterEditor.OfList {
         private final CompoundValues.OfList source;
         private ArrayList<Parameter> list;
 
@@ -100,7 +100,7 @@ final class ParameterEditorImpl {
         }
     }
 
-    static final class OfMapImpl extends ComposerBase<Parameter> implements ParameterEditor.OfMap {
+    static final class OfMapImpl extends ObjectComposer.Base<Parameter> implements ParameterEditor.OfMap {
         private final CompoundValues.OfMap source;
         private Object2ObjectLinkedOpenCustomHashMap<String, Parameter> map;
 
@@ -144,7 +144,7 @@ final class ParameterEditorImpl {
         }
     }
 
-    static final class NoopEditor extends ComposerBase<Parameter> implements ParameterEditor.OfList, ParameterEditor.OfMap {
+    static final class NoopEditor extends ObjectComposer.Base<Parameter> implements ParameterEditor.OfList, ParameterEditor.OfMap {
         private final Parameter source;
 
         NoopEditor(@NotNull Parameter source) {

@@ -1,6 +1,6 @@
 package ink.glowing.utils.rng.weight;
 
-import ink.glowing.utils.builder.ComposerBase;
+import ink.glowing.utils.ObjectComposer;
 import ink.glowing.utils.rng.RngUtils;
 import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
@@ -299,7 +299,7 @@ public interface WeightedPicker<$Type> {
      * ignored. See {@link WeightedPicker} for details.
      * @param <$Type> the type of elements to be added to the picker
      */
-    final class Composer<$Type> extends ComposerBase<WeightedPicker<$Type>> {
+    final class Composer<$Type> extends ObjectComposer.Base<WeightedPicker<$Type>> {
         private final ArrayList<$Type> elements;
         private final DoubleArrayList weights;
         private double weightsSum = 0;

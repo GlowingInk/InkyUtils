@@ -1,6 +1,6 @@
 package ink.glowing.utils.hash;
 
-import ink.glowing.utils.builder.ComposerBase;
+import ink.glowing.utils.ObjectComposer;
 import it.unimi.dsi.fastutil.Hash;
 import it.unimi.dsi.fastutil.objects.*;
 import org.jetbrains.annotations.Contract;
@@ -403,7 +403,7 @@ public sealed abstract class HashList<$Type> extends AbstractList<$Type> impleme
      * equality strategy before finalizing into an unmodifiable {@code HashList}.
      * @param <$Type> the type of elements to be added to the list
      */
-    public static final class Composer<$Type> extends ComposerBase<HashList<$Type>> {
+    public static final class Composer<$Type> extends ObjectComposer.Base<HashList<$Type>> {
         private final List<$Type> elements;
         private Hash.Strategy<$Type> strategy = (Hash.Strategy<$Type>) STANDARD_STRATEGY;
 
