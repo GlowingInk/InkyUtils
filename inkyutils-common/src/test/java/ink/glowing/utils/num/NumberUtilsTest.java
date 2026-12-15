@@ -81,4 +81,29 @@ public class NumberUtilsTest {
     public void testCompare(long tested, double against, int expected) {
         assertEquals(expected, Integer.signum(NumberUtils.compare(tested, against)));
     }
+
+    @ParameterizedTest
+    @CsvSource({
+            "1.0, 1.0, 0.0, true",
+            "0.0, -0.0, 0.0, true",
+            "0.0, -0.0, -1.0, true",
+            "1.0, 1.5, 0.5, true",
+            "1.0, 1.5, 0.49, false",
+            "1.0, 1.0, -0.5, true",
+            "1.0, 1.1, -0.5, false",
+            "1.0, 1.0, NaN, true",
+            "1.0, 1.1, NaN, false",
+            "Infinity, Infinity, 0.0, true",
+            "-Infinity, -Infinity, 0.0, true",
+            "Infinity, -Infinity, 1.0, false",
+            "Infinity, 1.0, 1e300, false",
+            "Infinity, 1.0, Infinity, true",
+            "NaN, NaN, 1.0, false",
+            "NaN, 1.0, 1.0, false",
+            "1.0, NaN, Infinity, false"
+    })
+    public void testFuzzyEquals(double a, double b, double epsilon, boolean expected) {
+        assertEquals(expected, NumberUtils.fuzzyEquals(a, b, epsilon));
+        assertEquals(expected, NumberUtils.fuzzyEquals(b, a, epsilon));
+    }
 }

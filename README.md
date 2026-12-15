@@ -14,9 +14,11 @@ Helpers for working with numbers. Parsing returns a fallback instead of throwing
 NumberUtils.parseInt("42", 0); // 42
 NumberUtils.parseInt("many", 0); // 0, the fallback
 NumberUtils.parseDouble(null, 1.5); // 1.5
+NumberUtils.fuzzyEquals(0.1 + 0.2, 0.3, 1e-9); // true
 ```
 There are `parseInt`, `parseLong` and `parseDouble`. Without a fallback they return an `OptionalInt`, `OptionalLong` or `OptionalDouble`.
 `parseNumber` returns the narrowest of `Integer`, `Long` and `Double` that holds a plain decimal number, like `12`, `9999999999` or `6.5`.
+`fuzzyEquals` checks whether two `double` values are within `epsilon` of each other (`NaN` is never equal).
 
 #### `num.range.Range`
 A range of numbers.

@@ -269,4 +269,20 @@ public final class NumberUtils {
         long whole = (long) against;
         return tested != whole ? Long.compare(tested, whole) : against > whole ? -1 : against < whole ? 1 : 0;
     }
+
+    /**
+     * Checks whether two {@code double} values are equal within the given {@code epsilon}
+     * ({@code |a - b| <= epsilon}).
+     * <p>
+     * Equal infinities and zeros of both signs are equal; {@code NaN} is never equal to anything,
+     * and a negative or {@code NaN} epsilon is treated as {@code 0}.
+     * @param a the first value
+     * @param b the second value
+     * @param epsilon the maximum allowed difference
+     * @return {@code true} if {@code a} and {@code b} are within {@code epsilon} of each other
+     */
+    @Contract(pure = true)
+    public static boolean fuzzyEquals(double a, double b, double epsilon) {
+        return Math.abs(a - b) <= epsilon;
+    }
 }
