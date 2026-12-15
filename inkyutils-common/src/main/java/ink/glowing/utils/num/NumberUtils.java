@@ -283,6 +283,6 @@ public final class NumberUtils {
      */
     @Contract(pure = true)
     public static boolean fuzzyEquals(double a, double b, double epsilon) {
-        return Math.abs(a - b) <= epsilon;
+        return a == b || Math.abs(a - b) <= epsilon;
     }
 }
