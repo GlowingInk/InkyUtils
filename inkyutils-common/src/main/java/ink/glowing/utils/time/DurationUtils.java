@@ -2,6 +2,7 @@ package ink.glowing.utils.time;
 
 import ink.glowing.utils.Comparison;
 import ink.glowing.utils.hash.CaseInsensitive;
+import ink.glowing.utils.num.NumberUtils;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -153,7 +154,7 @@ public final class DurationUtils {
             String part = parts.nextToken();
             int digitsStart = part.startsWith("-") ? 1 : 0;
             int digitsEnd = digitsStart;
-            while (digitsEnd < part.length() && Character.isDigit(part.charAt(digitsEnd))) {
+            while (digitsEnd < part.length() && NumberUtils.isAsciiDigit(part.charAt(digitsEnd))) {
                 digitsEnd++;
             }
             if (digitsEnd == digitsStart) {

@@ -195,8 +195,10 @@ public final class NumberUtils {
         long negated = 0;
         int i = digitsFrom;
         for (; i < length; i++) {
-            int digit = Character.digit(str.charAt(i), 10);
-            if (digit < 0 || negated < Long.MIN_VALUE / 10 || negated * 10 < Long.MIN_VALUE + digit) break;
+            char ch = str.charAt(i);
+            if (!isAsciiDigit(ch)) break;
+            int digit = ch - '0';
+            if (negated < Long.MIN_VALUE / 10 || negated * 10 < Long.MIN_VALUE + digit) break;
             negated = negated * 10 - digit;
         }
         if (i == length && i > digitsFrom && (negative || negated != Long.MIN_VALUE)) {
@@ -205,21 +207,37 @@ public final class NumberUtils {
             return value;
         }
 
-        boolean hasDigit = i > digitsFrom;
-        for (; i < length; i++) {
-            char ch = str.charAt(i);
-            if (Character.isDigit(ch)) {
-                hasDigit = true;
-            } else if (ch != '.' && ch != 'e' && ch != 'E' && ch != '+' && ch != '-') {
-                return fallback;
-            }
+        i = skipDigits(str, i);
+        boolean hasDigits = i > digitsFrom;
+        if (i < length && str.charAt(i) == '.') {
+            int fracStart = i + 1;
+            i = skipDigits(str, fracStart);
+            hasDigits |= i > fracStart;
         }
-        if (!hasDigit) return fallback;
-        try {
-            return Double.parseDouble(str);
-        } catch (NumberFormatException _) {
-            return fallback;
+        if (!hasDigits) return fallback;
+        if (i < length && (str.charAt(i) == 'e' || str.charAt(i) == 'E')) {
+            i++;
+            if (i < length && (str.charAt(i) == '+' || str.charAt(i) == '-')) i++;
+            int expStart = i;
+            i = skipDigits(str, expStart);
+            if (i == expStart) return fallback;
         }
+        return i == length ? Double.parseDouble(str) : fallback;
+    }
+
+    private static int skipDigits(String str, int i) {
+        while (i < str.length() && isAsciiDigit(str.charAt(i))) i++;
+        return i;
+    }
+
+    /**
+     * Checks whether the character is an ASCII digit ({@code '0'}..{@code '9'}).
+     * @param ch the character to check
+     * @return {@code true} if {@code ch} is an ASCII digit
+     */
+    @Contract(pure = true)
+    public static boolean isAsciiDigit(char ch) {
+        return ch >= '0' && ch <= '9';
     }
 
     /**

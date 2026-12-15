@@ -29,9 +29,7 @@ public class DurationUtilsTest {
                 arguments("  1m   30s ", Duration.ofSeconds(90)),
                 arguments("-1s", Duration.ofSeconds(-1)),
                 arguments("-1h -30m", Duration.ofMinutes(-90)),
-                arguments("1h -30m", Duration.ofMinutes(30)),
-                // Arabic 7d, Devanagari 5h, Gurmukhi 3m, Thai 5s
-                arguments("٧d ५h ੩m ๕s", Duration.ofDays(7).plusHours(5).plusMinutes(3).plusSeconds(5))
+                arguments("1h -30m", Duration.ofMinutes(30))
         );
     }
 

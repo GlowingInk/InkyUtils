@@ -20,13 +20,24 @@ public class NumberUtilsTest {
                 arguments("-2147483648", Integer.MIN_VALUE),
                 arguments("2147483648", 2147483648L),
                 arguments("-9223372036854775808", Long.MIN_VALUE),
+                arguments("-9223372036854775809", -9223372036854775809.0),
                 arguments("9223372036854775807", Long.MAX_VALUE),
                 arguments("9223372036854775808", 9223372036854775808.0),
                 arguments("99999999999999999999", 1e20),
+                arguments("00000000000000000000000000001", 1),
                 arguments("6.5", 6.5),
+                arguments(".5", 0.5),
+                arguments("-.5", -0.5),
+                arguments("+.5", 0.5),
+                arguments("1.", 1.0),
+                arguments("-1.", -1.0),
                 arguments("1e3", 1000.0),
+                arguments("1e+3", 1000.0),
+                arguments("1.e3", 1000.0),
+                arguments(".5e-2", 0.005),
                 arguments("-1.5E-3", -0.0015),
-                arguments("1e999", Double.POSITIVE_INFINITY)
+                arguments("1e999", Double.POSITIVE_INFINITY),
+                arguments("1e99999999999999999999", Double.POSITIVE_INFINITY)
         );
     }
 
@@ -38,7 +49,12 @@ public class NumberUtilsTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"+", "-", ".", "e", " 1", "1 ", "1-", "1e3e", "NaN", "Infinity", "0x10", "1L", "1f", "1,5", "abc"})
+    @ValueSource(strings = {
+            "+", "-", ".", "+.", "-.", "e", ".e3", "1e", "1e+", "1e-", " 1", "1 ",
+            "1-", "1+2", "1-2", "--1", "+-1", "1..2", "1.2.3", "1e3e", "1e3.5",
+            "2026-12-15", "99999999999999999999a", "٥", "٥.5", "-٥",
+            "NaN", "Infinity", "0x10", "1L", "1f", "1,5", "abc"
+    })
     public void testParseNumberInvalid(String input) {
         assertTrue(NumberUtils.parseNumber(input).isEmpty());
     }
