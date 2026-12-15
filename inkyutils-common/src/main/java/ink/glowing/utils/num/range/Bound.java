@@ -339,7 +339,9 @@ public sealed interface Bound extends Matchable<Bound> permits Bound.OfLong, Bou
 
         @Override
         public boolean hasLong(boolean upper) {
-            return upper ? (inclusive ? value >= Long.MIN_VALUE : value > Long.MIN_VALUE) : value < -(double) Long.MIN_VALUE;
+            return upper
+                    ? (inclusive ? value >= Long.MIN_VALUE : value > Long.MIN_VALUE)
+                    : value < -(double) Long.MIN_VALUE;
         }
 
         @Override
