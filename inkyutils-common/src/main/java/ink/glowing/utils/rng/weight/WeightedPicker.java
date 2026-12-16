@@ -290,6 +290,23 @@ public interface WeightedPicker<$Type> {
         }
     }
 
+    final class Couple<$Type> implements WeightedPicker<$Type> {
+        private final $Type left;
+        private final $Type right;
+        private final double leftChance;
+
+        private Couple($Type left, $Type right, double leftChance) {
+            this.left = left;
+            this.right = right;
+            this.leftChance = leftChance;
+        }
+
+        @Override
+        public $Type next(@NotNull RandomGenerator rng) {
+            return rng.nextDouble() < leftChance ? left : right;
+        }
+    }
+
     /**
      * A builder for constructing {@link WeightedPicker} instances.
      * <p>
@@ -453,6 +470,9 @@ public interface WeightedPicker<$Type> {
             return switch (elements.size()) {
                 case 0 -> of();
                 case 1 -> of(elements.getFirst());
+                case 2 -> infinite
+                        ? new Uniform<>(($Type[]) elements.toArray())
+                        : new Couple<>(elements.get(0), elements.get(1), weights.getDouble(0) / weightsSum);
                 default -> {
                     $Type[] array = ($Type[]) elements.toArray();
                     if (infinite) yield new Uniform<>(array);
