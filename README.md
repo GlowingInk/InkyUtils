@@ -293,7 +293,7 @@ Add to dependencies
 <dependency>
     <groupId>ink.glowing.utils</groupId>
     <artifactId>inkyutils-common</artifactId>
-    <version>0.7.0</version>
+    <version>0.8.0</version>
 </dependency>
 ```
 ### Gradle
@@ -306,6 +306,6 @@ repositories {
 }
 
 dependencies {
-    implementation("ink.glowing.utils:inkyutils-common:0.7.0")
+    implementation("ink.glowing.utils:inkyutils-common:0.8.0")
 }
 ```
