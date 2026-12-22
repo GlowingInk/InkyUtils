@@ -9,8 +9,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import static ink.glowing.utils.params.Parameter.parseMap;
@@ -177,6 +180,19 @@ public class ParameterTest {
         assertTrue(parseMap("k:x").get("k").asInt().isEmpty());
         assertEquals(TriState.TRUE, Parameter.ofValue(true).asTriState());
         assertEquals(Optional.of(TimeUnit.DAYS), Parameter.ofValue(TimeUnit.DAYS).asEnum(TimeUnit.class));
+
+        assertEquals("", Parameter.ofValue((Number) null).textValue());
+        assertEquals(3, Parameter.ofValue((Number) (byte) 3).asInt().getAsInt());
+        assertEquals(7, Parameter.ofValue((Number) (short) 7).asInt().getAsInt());
+        assertEquals(42, Parameter.ofValue(Integer.valueOf(42)).asInt().getAsInt());
+        assertEquals(9999999999L, Parameter.ofValue(Long.valueOf(9999999999L)).asLong().getAsLong());
+        assertEquals(0.5, Parameter.ofValue(Float.valueOf(0.5f)).asDouble().getAsDouble());
+        assertEquals(1.5, Parameter.ofValue(Double.valueOf(1.5)).asDouble().getAsDouble());
+        assertEquals(42, Parameter.ofValue(BigInteger.valueOf(42)).asInt().getAsInt());
+        assertEquals(1L << 40, Parameter.ofValue(BigInteger.valueOf(1L << 40)).asLong().getAsLong());
+        assertEquals("99999999999999999999999999", Parameter.ofValue(new BigInteger("99999999999999999999999999")).textValue());
+        assertEquals("12.340", Parameter.ofValue(new BigDecimal("12.340")).textValue());
+        assertEquals(5, Parameter.ofValue(new AtomicInteger(5)).asInt().getAsInt());
     }
 
     @Test

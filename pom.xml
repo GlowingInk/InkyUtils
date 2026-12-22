@@ -10,7 +10,8 @@
     <packaging>pom</packaging>
     <modules>
         <module>inkyutils-common</module>
-        <module>inkyutils-params</module>
+        <module>params/inkyutils-params</module>
+        <module>params/inkyutils-params-configurate</module>
     </modules>
 
     <properties>

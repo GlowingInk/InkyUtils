@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.math.BigInteger;
 import java.util.*;
 import java.util.function.*;
 
@@ -634,6 +635,30 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofValue(double value) {
         return new NumberValues.OfDouble(value);
+    }
+
+    /**
+     * Returns a plain value parameter of the given number. {@code Byte}, {@code Short}, {@code Integer},
+     * {@code Long}, {@code Float}, {@code Double}, and {@code BigInteger} fitting in {@code long} are stored
+     * in typed form; any other {@link Number} uses {@link Object#toString()}.
+     * @param value the number, {@code null} counts as empty
+     * @return the resulting parameter
+     */
+    @Contract(pure = true)
+    static @NotNull @Unmodifiable Parameter ofValue(@Nullable Number value) {
+        return switch (value) {
+            case null -> StringValue.EMPTY;
+            case Byte _, Short _, Integer _ -> new NumberValues.OfInt(value.intValue());
+            case Long _ -> new NumberValues.OfLong(value.longValue());
+            case Float _, Double _ -> new NumberValues.OfDouble(value.doubleValue());
+            case BigInteger num -> {
+                int bits = num.bitLength();
+                if (bits <= 31) yield new NumberValues.OfInt(num.intValue());
+                if (bits <= 63) yield new NumberValues.OfLong(num.longValue());
+                yield ofValue(num.toString());
+            }
+            default -> ofValue(value.toString());
+        };
     }
 
     /**

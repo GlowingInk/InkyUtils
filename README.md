@@ -184,7 +184,7 @@ TextUtils.subarray(chars, colonAt + 1); // ['v', 'a', 'l', 'u', 'e']
 An empty search string matches nothing.
 
 ### `inkyutils-params`
-Parses compact, human-written parameter strings (commands, config values, tags) into a tree of values, lists and maps.
+Parses compact, human-written parameter strings into a tree of values, lists and maps.
 
 - Values are separated by whitespace. `key:value` makes a map entry, `[...]` a list, `{...}` a nested map.
 - `<?>` is a missing value.
@@ -248,15 +248,36 @@ list.editList().insert(1, Parameter.ofValue("x")).remove(0).finish(); // [x b c]
 `parseMapStrict` and `parseListStrict` throw `IllegalArgumentException` on malformed input: an unterminated list, map or quote, a key without a colon, a stray closing bracket or a value nested too deep.
 Nesting depth is limited to 512, configurable via the `ink.glowing.utils.params.maxDepth` system property.
 
+`ParameterAdapter` converts standard Java structures (`Map`, `Iterable`, arrays, scalars) into `Parameter`:
+```java
+Parameter adapted = ParameterAdapter.STANDARD.adaptMap(rawMap, "type"); // skips "type" ignoring case
+
+ParameterAdapter sectionAdapter = ParameterAdapter.ofUnwrapping(
+        obj -> obj instanceof MySection sec ? sec.values() : obj
+);
+```
+
+### `inkyutils-params-configurate`
+Integrates `inkyutils-params` with Sponge Configurate via `ParameterSerializer`:
+- `ParameterSerializer.INSTANCE` provides a `TypeSerializer<Parameter>` for `node.get(Parameter.class)` / `node.set(Parameter.class, param)` and object-mapped classes.
+- `ParameterSerializer.ADAPTER` exposes a `ParameterAdapter` that unwraps `ConfigurationNode`s directly (e.g. when adapting a map node while ignoring keys).
+```java
+ConfigurationOptions options = ConfigurationOptions.defaults().serializers(
+        builder -> builder.register(Parameter.class, ParameterSerializer.INSTANCE)
+);
+Parameter params = ParameterSerializer.ADAPTER.adaptMap(rootNode.childrenMap(), "type");
+```
+
 
 ## Get it ![Version](https://img.shields.io/github/v/tag/GlowingInk/InkyUtils?sort=semver&style=flat&label=release)
 Versions in dependency sections may be outdated. Check the badge above for the latest one.
 
 [fastutil](https://github.com/vigna/fastutil) is a `provided` dependency and must be available at runtime.
 
-The library is split into two artifacts:
+The library is split into three artifacts:
 - `inkyutils-common` - everything except `params`.
 - `inkyutils-params` - `params`, pulls in `inkyutils-common`.
+- `inkyutils-params-configurate` - Sponge Configurate integration (`configurate-core` is `provided`), pulls in `inkyutils-params`.
 
 ### Maven
 Add to repositories
