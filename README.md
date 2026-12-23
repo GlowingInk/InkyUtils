@@ -188,6 +188,7 @@ boolean flag = switch (valid) {
 };
 
 int len = name.map(String::length).orElse(0);
+Result.Int parsed = Result.of(() -> Integer.parseInt(input));
 ```
 
 #### `TextUtils`

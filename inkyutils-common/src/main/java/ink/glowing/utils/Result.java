@@ -6,9 +6,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
+import java.util.function.*;
 
 /**
  * The outcome of an operation that either succeeded with a value ({@link Ok}) or failed with a {@link Throwable} ({@link Err}).
@@ -115,6 +113,77 @@ public sealed interface Result<$Success> permits Result.Ok, Result.Err {
     @Contract(value = "_ -> new", pure = true)
     static <$Success> @NotNull Err<$Success> err(@NotNull Throwable err) {
         return new Err<>(err);
+    }
+
+    /**
+     * Calls the supplier, returning {@link Object.Ok} or {@link Err} if a {@link RuntimeException} is thrown.
+     * Errors are not caught.
+     * @param <$Success> the type of the success value
+     * @param supplier the supplier to call
+     * @return the outcome
+     */
+    static <$Success> @NotNull Result<$Success> of(@NotNull Supplier<? extends $Success> supplier) {
+        try {
+            return ok(supplier.get());
+        } catch (RuntimeException e) {
+            return err(e);
+        }
+    }
+
+    /**
+     * Calls the supplier, returning {@link Boolean.Ok} or {@link Err} if a {@link RuntimeException} is thrown.
+     * Errors are not caught.
+     * @param supplier the supplier to call
+     * @return the outcome
+     */
+    static @NotNull Boolean of(@NotNull BooleanSupplier supplier) {
+        try {
+            return ok(supplier.getAsBoolean());
+        } catch (RuntimeException e) {
+            return err(e);
+        }
+    }
+
+    /**
+     * Calls the supplier, returning {@link Int.Ok} or {@link Err} if a {@link RuntimeException} is thrown.
+     * Errors are not caught.
+     * @param supplier the supplier to call
+     * @return the outcome
+     */
+    static @NotNull Int of(@NotNull IntSupplier supplier) {
+        try {
+            return ok(supplier.getAsInt());
+        } catch (RuntimeException e) {
+            return err(e);
+        }
+    }
+
+    /**
+     * Calls the supplier, returning {@link Long.Ok} or {@link Err} if a {@link RuntimeException} is thrown.
+     * Errors are not caught.
+     * @param supplier the supplier to call
+     * @return the outcome
+     */
+    static @NotNull Long of(@NotNull LongSupplier supplier) {
+        try {
+            return ok(supplier.getAsLong());
+        } catch (RuntimeException e) {
+            return err(e);
+        }
+    }
+
+    /**
+     * Calls the supplier, returning {@link Double.Ok} or {@link Err} if a {@link RuntimeException} is thrown.
+     * Errors are not caught.
+     * @param supplier the supplier to call
+     * @return the outcome
+     */
+    static @NotNull Double of(@NotNull DoubleSupplier supplier) {
+        try {
+            return ok(supplier.getAsDouble());
+        } catch (RuntimeException e) {
+            return err(e);
+        }
     }
 
     /**
