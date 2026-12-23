@@ -170,6 +170,26 @@ Range.parse("[1, 2]").matches(Range.parse("[1.0, 2.0]")); // true, but equals(..
 Range.parse("[1, 2]").matches(Range.parse("[1, 2)")); // false, the upper bounds differ
 ```
 
+#### `Result`
+An outcome holding either a value (`Ok`) or a `Throwable` (`Err`).
+```java
+Result<String> name = ok 
+        ? Result.ok("Alex") 
+        : Result.err(new IllegalStateException("missing"));
+String resolved = switch (name) {
+    case Result.Object.Ok(var value) -> value;
+    case Result.Err(var err) -> "guest";
+};
+
+Result.Boolean valid = Result.ok(true);
+boolean flag = switch (valid) {
+    case Result.Boolean.Ok(var value) -> value;
+    case Result.Err(var err) -> false;
+};
+
+int len = name.map(String::length).orElse(0);
+```
+
 #### `TextUtils`
 Index-aware search and replace, plus `char` array counterparts of common `String` methods.
 ```java
