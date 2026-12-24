@@ -1,7 +1,9 @@
 package ink.glowing.utils.rng;
 
+import ink.glowing.utils.num.NumberUtils;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
@@ -33,6 +35,44 @@ public interface Chance extends Predicate<RandomGenerator> {
      */
     default boolean test() {
         return test(RngUtils.threadRandom());
+    }
+
+    /**
+     * Parses a chance from a probability (e.g. {@code "0.25"}) or a percentage (e.g. {@code "25%"}).
+     * Invalid strings give {@link Constant#NEVER}.
+     * @param str the string to parse
+     * @return the parsed chance
+     * @see #parseStrict(String)
+     * @see #of(double)
+     * @see #ofPercent(double)
+     */
+    @Contract(pure = true)
+    static @NotNull Chance parse(@NotNull String str) {
+        Chance parsed = parseOrNull(str);
+        return parsed != null ? parsed : Constant.NEVER;
+    }
+
+    /**
+     * Parses a chance from a probability (e.g. {@code "0.25"}) or a percentage (e.g. {@code "25%"}),
+     * rejecting invalid input.
+     * @param str the string to parse
+     * @return the parsed chance
+     * @throws IllegalArgumentException if the string is not a valid chance
+     * @see #parse(String)
+     */
+    @Contract(pure = true)
+    static @NotNull Chance parseStrict(@NotNull String str) {
+        Chance parsed = parseOrNull(str);
+        if (parsed == null) throw new IllegalArgumentException("Invalid chance: " + str);
+        return parsed;
+    }
+
+    private static @Nullable Chance parseOrNull(@NotNull String str) {
+        boolean percent = str.endsWith("%");
+        String num = percent ? str.substring(0, str.length() - 1) : str;
+        double value = NumberUtils.parseDouble(num, Double.NaN);
+        if (Double.isNaN(value)) return null;
+        return percent ? ofPercent(value) : of(value);
     }
 
     /**
