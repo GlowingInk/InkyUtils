@@ -1,5 +1,6 @@
 package ink.glowing.utils.params;
 
+import ink.glowing.utils.Pointer;
 import ink.glowing.utils.bool.TriState;
 import it.unimi.dsi.fastutil.ints.IntObjectPair;
 import org.junit.jupiter.api.Test;
@@ -388,6 +389,89 @@ public class ParameterTest {
     public void matchesTest(String left, String right, boolean expected) {
         assertEquals(expected, parseMap(left).matches(parseMap(right)));
         assertEquals(expected, parseMap(right).matches(parseMap(left)), "matches must be symmetric");
+    }
+
+    @Test
+    public void pointeredTest() {
+        Parameter source = parseMap("Host:eu.example.com Ports:[25565 25566] Nested:{Flag:true} 0:zero");
+        PointeredParameter pointered = source.toPointered();
+
+        Pointer host = Pointer.of("host");
+        Pointer ports = Pointer.of("PORTS");
+        Pointer nested = Pointer.of("nested");
+        Pointer flag = Pointer.of("FLAG");
+        Pointer missing = Pointer.of("missing");
+
+        assertSame(source, pointered.asParameter());
+        assertTrue(pointered.isMap());
+        assertEquals(4, pointered.count());
+        assertEquals(
+                List.of(host, ports, nested, Pointer.of("0")),
+                List.copyOf(pointered.keys())
+        );
+
+        assertEquals("eu.example.com", pointered.getText(host));
+        assertTrue(pointered.contains(host));
+        assertTrue(pointered.find(host).isPresent());
+        assertEquals("zero", pointered.get(0).textValue());
+
+        PointeredParameter portList = pointered.get(ports);
+        assertTrue(portList.isList());
+        assertEquals(25565, portList.get(0).asInt().getAsInt());
+        assertEquals(25566, portList.get(Pointer.of("1")).asInt().getAsInt());
+        assertEquals(List.of(Pointer.of("0"), Pointer.of("1")), List.copyOf(portList.keys()));
+
+        assertEquals(TriState.TRUE, pointered.get(nested).get(flag).asTriState());
+
+        PointeredParameter absent = pointered.get(missing);
+        assertTrue(absent.isMissing());
+        assertFalse(pointered.contains(missing));
+        assertTrue(pointered.find(missing).isEmpty());
+        assertSame(absent, absent.get(host));
+        assertSame(absent, Parameter.missing().toPointered());
+        assertEquals(Set.of(), absent.keys());
+        assertEquals(0, absent.count());
+
+        PointeredParameter plain = Parameter.ofValue(42).toPointered();
+        assertTrue(plain.isPlain());
+        assertEquals(42, plain.asInt().getAsInt());
+        assertSame(plain, plain.get(0));
+        assertSame(plain, plain.get(Pointer.of("0")));
+        assertEquals(Set.of(Pointer.of("0")), plain.keys());
+
+        List<Pointer> seenKeys = new ArrayList<>();
+        pointered.forKeyed((k, _) -> seenKeys.add(k));
+        assertEquals(List.of(host, ports, nested, Pointer.of("0")), seenKeys);
+
+        List<Integer> seenPorts = new ArrayList<>();
+        portList.forIndexed((_, p) -> seenPorts.add(p.asInt().getAsInt()));
+        assertEquals(List.of(25565, 25566), seenPorts);
+
+        assertEquals(pointered, source.toPointered());
+        assertEquals(pointered.hashCode(), source.toPointered().hashCode());
+        assertTrue(pointered.matches(source.toPointered()));
+        assertEquals(source.serialize(true), pointered.serialize(true));
+        assertEquals(source.raw(), pointered.raw());
+    }
+
+    @Test
+    public void pointeredEmptyTest() {
+        PointeredParameter emptyMap = Parameter.ofMap().toPointered();
+        assertSame(emptyMap, Parameter.ofMap().toPointered());
+        assertTrue(emptyMap.isMap());
+        assertEquals(0, emptyMap.count());
+        assertEquals(Set.of(), emptyMap.keys());
+
+        PointeredParameter emptyList = Parameter.ofList().toPointered();
+        assertSame(emptyList, Parameter.ofList().toPointered());
+        assertTrue(emptyList.isList());
+        assertEquals(0, emptyList.count());
+        assertEquals(Set.of(), emptyList.keys());
+
+        PointeredParameter map = parseMap("a:1 b:2").toPointered();
+        assertEquals("2", map.getText(Pointer.of("B")));
+        assertEquals("1", map.getText(Pointer.of("A")));
+        assertSame(Parameter.missing().toPointered(), map.get(Pointer.of("missing")));
     }
 
     // @Test

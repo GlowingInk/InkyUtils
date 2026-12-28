@@ -170,6 +170,14 @@ Range.parse("[1, 2]").matches(Range.parse("[1.0, 2.0]")); // true, but equals(..
 Range.parse("[1, 2]").matches(Range.parse("[1, 2)")); // false, the upper bounds differ
 ```
 
+#### `Pointer`
+Case-insensitive unique key backed by a normalized string, safe to compare with `==`.
+```java
+Pointer actor = Pointer.of("Actor"); // key() is "actor"
+Pointer.of("actor") == actor; // true
+Pointer.of("ACTOR") == actor; // true
+```
+
 #### `Result`
 An outcome holding either a value (`Ok`) or a `Throwable` (`Err`).
 ```java

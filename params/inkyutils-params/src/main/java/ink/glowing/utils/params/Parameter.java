@@ -1,7 +1,9 @@
 package ink.glowing.utils.params;
 
+import ink.glowing.utils.Convertable;
 import ink.glowing.utils.EnumUtils;
 import ink.glowing.utils.Matchable;
+import ink.glowing.utils.Pointer;
 import ink.glowing.utils.bool.BooleanUtils;
 import ink.glowing.utils.bool.TriState;
 import ink.glowing.utils.hash.CaseInsensitive;
@@ -21,78 +23,59 @@ import java.util.function.*;
 import static ink.glowing.utils.params.ParameterHelper.isAbsent;
 
 /**
- * A parsed parameter value: either a plain string, a list ({@link #isList()}) of parameters,
- * or a map ({@link #isMap()}) of keyed parameters.
+ * A parsed parameter value: a plain string, a list ({@link #isList()}), or a map ({@link #isMap()}).
  * <p>
- * Lookups never return {@code null}: an absent parameter is the {@linkplain #missing() missing} one,
- * which is safe to keep chaining lookups on.
- * <p>
- * Values are whitespace-separated. Whitespace, colons and brackets in a value require quoting
- * it, and a literal {@code \} or {@code '} must be escaped:
- * <pre>{@code
- * value
- * 'quoted value'
- * escaped\ value
- * }</pre>
- * A nested list is wrapped in {@code [...]}, and a nested map in {@code {...}}.
- * At the top level, the wrapping is omitted:
- * <pre>{@code
- * key1:value1 key2:[value2 value3] key3:{key4:value4}
- * }</pre>
- * Nesting is limited to {@link #MAX_DEPTH} levels.
+ * Lookups never return {@code null}; absent entries return {@link #missing()}, which chains safely.
+ * Values are whitespace-separated; quote values with whitespace, colons or brackets, and escape
+ * {@code \} and {@code '}. Lists use {@code [...]}, maps use {@code {...}} (omitted at the top level).
+ * Nesting is limited to {@link #MAX_DEPTH}.
  */
-public sealed interface Parameter extends Parameterizable, Matchable<Parameter> permits MissingValue, ValueBase, CompoundValues {
+public sealed interface Parameter extends Parameterizable, Matchable<Parameter>,
+        Convertable.OfInt, Convertable.OfLong, Convertable.OfDouble,
+        Convertable.OfTriState, Convertable.OfBoolean, Convertable.OfEnum
+        permits MissingValue, ValueBase, CompoundValues {
     /**
-     * The name of the system property that overrides {@link #MAX_DEPTH}.
+     * System property overriding {@link #MAX_DEPTH}.
      */
     String MAX_DEPTH_PROPERTY = "ink.glowing.utils.params.maxDepth";
 
     /**
-     * The maximum nesting depth of a parsed parameter: {@code 512} by default, or the value of the
-     * {@link #MAX_DEPTH_PROPERTY} system property if set (clamped to {@code >=1}), read once when this
-     * interface is initialized. Deeper input is malformed, see {@link #parseListStrict(String)}.
+     * Maximum nesting depth ({@code 512} by default, clamped to {@code >=1}, read once at init).
      */
     int MAX_DEPTH = Math.max(1, Integer.getInteger(MAX_DEPTH_PROPERTY, 512));
 
     /**
-     * Returns the number of values held by this parameter (always {@code 1} for a plain value).
+     * Number of values held (always {@code 1} for a plain value).
      * @return the value count
      */
     @Contract(pure = true)
     int count();
 
     /**
-     * Returns the keys {@link #get(String)} finds a nested parameter by: for a map, its keys
-     * in their written order, for a list, its indexes, and for a plain value, a single {@code "0"}.
+     * Map keys in written order, list indexes, or {@code "0"} for a plain value.
      * @return the unmodifiable set of keys
      */
     @Contract(pure = true)
     @NotNull @Unmodifiable Set<String> keys();
 
     /**
-     * Returns the string this parameter was parsed from, exactly as written: with quotes,
-     * escapes and the wrapping brackets/braces.
-     * For a parameter created with {@code ofValue(...)}, {@code ofList(...)} or {@code ofMap(...)}, it is {@code serialize(true)}, except for an
-     * empty plain value, whose raw string is empty.
+     * Exact source text (quotes, escapes, wrapping brackets/braces). For factory-built parameters,
+     * equals {@code serialize(true)}, except empty plain values which have an empty raw string.
      * @return the raw value
      */
     @Contract(pure = true)
     @NotNull String raw();
 
     /**
-     * Returns {@link #raw()} with the escaping backslashes removed, and for a plain value,
-     * the quotes too. The result can't be reliably parsed back, use {@link #serialize(boolean)}
-     * for that.
-     * @return the unescaped raw value
+     * {@link #raw()} without escaping backslashes, and without quotes on plain values.
+     * @return the unescaped value
      */
     @Contract(pure = true)
     @NotNull String textValue();
 
     /**
-     * Checks whether the other parameter holds the same values, regardless of how they were
-     * written: quotes, escapes and spacing are ignored, and so is the order of map entries.
-     * Keys are compared ignoring case, plain values exactly, and the order of list entries
-     * still matters.
+     * Compares held values ignoring quotes, escapes, spacing, map entry order and key case.
+     * Plain values match exactly and list order matters.
      * @param other the parameter to compare with
      * @return {@code true} if both hold the same values
      */
@@ -101,17 +84,15 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     boolean matches(@NotNull Parameter other);
 
     /**
-     * Serializes this parameter back into a normalized parameter string, which parses back
-     * into the same parameter.
-     * @param topLevel whether to omit the wrapping brackets/braces
+     * Serializes to a normalized string that parses back identically.
+     * @param topLevel whether to omit outer brackets/braces
      * @return the serialized form
      */
     @Contract(pure = true)
     @NotNull String serialize(boolean topLevel);
 
     /**
-     * Returns whether this is a list, written as {@code [value1 value2]} and looked up by
-     * zero-based index.
+     * Returns whether this is a list ({@code [v1 v2]}, zero-based index lookup).
      * @return {@code true} if this is a list
      */
     @Contract(pure = true)
@@ -120,10 +101,8 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns whether this is a map, written as {@code {key1:value1 key2:value2}}.
-     * Keys are case-insensitive and keep their written order. A repeated key keeps the first
-     * spelling and the last value: {@code a:1 A:2} is {@code a:2}. A key must be directly
-     * followed by its colon.
+     * Returns whether this is a map ({@code {k1:v1 k2:v2}}). Keys are case-insensitive and keep written
+     * order; repeated keys keep the first spelling and last value.
      * @return {@code true} if this is a map
      */
     @Contract(pure = true)
@@ -132,7 +111,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns whether this is a plain value, i.e. neither a list, a map, nor {@link #missing()}.
+     * Returns whether this is a plain value (neither list, map, nor {@link #missing()}).
      * @return {@code true} if this is a plain value
      */
     @Contract(pure = true)
@@ -141,17 +120,14 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns whether this is the {@link #missing()} parameter, i.e. a lookup found nothing.
-     * @return {@code true} if this is {@link #missing()}
+     * Returns whether this is {@link #missing()}.
+     * @return {@code true} if missing
      */
     @Contract(pure = true)
     default boolean isMissing() {
         return false;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @Contract(value = "-> this", pure = true)
     default @NotNull @Unmodifiable Parameter asParameter() {
@@ -159,11 +135,8 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns the parameter that stands for an absent one: what a lookup finds when there is nothing,
-     * and the {@code null} of this API. It holds no values, has an empty text, and every lookup on it
-     * gives it again. Use {@link #isMissing()} to tell it from an empty plain value.
-     * <p>
-     * {@code ofList(...)} and {@code ofMap(...)} skip it, as they do {@code null}.
+     * Absent-value sentinel returned by failed lookups. Holds no values, has empty text, chains
+     * lookups to itself, and is skipped by {@code ofList(...)} / {@code ofMap(...)}.
      * @return the missing parameter
      */
     @Contract(pure = true)
@@ -172,25 +145,25 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Looks up a nested parameter by key. For a plain value and a list, the key is an index.
+     * Looks up a nested parameter by key (parsed as an index for lists and plain values).
      * @param key the key to look up
-     * @return the nested parameter, or {@link #missing()} if absent
+     * @return the nested parameter, or {@link #missing()}
      */
     @Contract(pure = true)
     @NotNull @Unmodifiable Parameter get(@NotNull String key);
 
     /**
-     * Looks up a nested parameter by index. For a map, the index is used as a key.
+     * Looks up a nested parameter by index (used as a key for maps).
      * @param index the index to look up
-     * @return the nested parameter, or {@link #missing()} if absent
+     * @return the nested parameter, or {@link #missing()}
      */
     @Contract(pure = true)
     @NotNull @Unmodifiable Parameter get(int index);
 
     /**
-     * Looks up a nested parameter by following the path from this parameter.
+     * Follows {@code path} from this parameter.
      * @param path the path to follow
-     * @return the nested parameter, {@link #missing()} if any step is absent
+     * @return the nested parameter, or {@link #missing()} if any step is absent
      */
     @Contract(pure = true)
     default @NotNull @Unmodifiable Parameter get(@NotNull Path path) {
@@ -198,8 +171,17 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
+     * Returns a view of this parameter with map keys converted to {@link Pointer}s.
+     * @return the pointer-keyed view
+     */
+    @Contract(pure = true)
+    default @NotNull @Unmodifiable PointeredParameter toPointered() {
+        return PointeredParameter.of(this);
+    }
+
+    /**
      * Returns this parameter as an {@link Optional}.
-     * @return this parameter, or empty if it is {@link #missing()}
+     * @return this parameter, or empty if {@link #missing()}
      */
     @Contract(pure = true)
     default @NotNull Optional<Parameter> toOptional() {
@@ -207,9 +189,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Looks up a nested parameter by key, as an {@link Optional}.
+     * Looks up by key.
      * @param key the key to look up
-     * @return the nested parameter, or empty if it is {@link #missing()}
+     * @return the nested parameter, or empty if {@link #missing()}
      */
     @Contract(pure = true)
     default @NotNull Optional<Parameter> find(@NotNull String key) {
@@ -217,9 +199,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Looks up a nested parameter by index, as an {@link Optional}.
+     * Looks up by index.
      * @param index the index to look up
-     * @return the nested parameter, or empty if it is {@link #missing()}
+     * @return the nested parameter, or empty if {@link #missing()}
      */
     @Contract(pure = true)
     default @NotNull Optional<Parameter> find(int index) {
@@ -227,9 +209,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Looks up a nested parameter by path, as an {@link Optional}.
+     * Looks up by path.
      * @param path the path to follow
-     * @return the nested parameter, or empty if it is {@link #missing()}
+     * @return the nested parameter, or empty if {@link #missing()}
      */
     @Contract(pure = true)
     default @NotNull Optional<Parameter> find(@NotNull Path path) {
@@ -237,9 +219,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Checks whether a nested parameter exists for the key.
+     * Returns whether {@link #get(String)} finds a non-missing parameter.
      * @param key the key to look up
-     * @return {@code true} if {@link #get(String)} finds a parameter, i.e. not {@link #missing()}
+     * @return {@code true} if present
      */
     @Contract(pure = true)
     default boolean contains(@NotNull String key) {
@@ -247,9 +229,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Checks whether a nested parameter exists at the index.
+     * Returns whether {@link #get(int)} finds a non-missing parameter.
      * @param index the index to look up
-     * @return {@code true} if {@link #get(int)} finds a parameter, i.e. not {@link #missing()}
+     * @return {@code true} if present
      */
     @Contract(pure = true)
     default boolean contains(int index) {
@@ -257,11 +239,11 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a copy of this map with the key set. The key is matched ignoring case, and an existing
-     * key keeps its spelling and position. Any other kind of parameter is returned as is.
+     * Copy of this map with {@code key} set (case-insensitive, keeping existing spelling and order).
+     * Non-maps return {@code this}.
      * @param key the key to set
-     * @param value the value, an absent one ({@code null} or {@link #missing()}) removes the key
-     * @return the resulting map, or this if nothing changes
+     * @param value the value, absent ({@code null} or {@link #missing()}) removes the key
+     * @return the resulting map, or {@code this} if unchanged
      */
     @Contract(pure = true)
     default @NotNull @Unmodifiable Parameter with(@NotNull String key, @Nullable Parameter value) {
@@ -269,10 +251,10 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a copy of this map with the entries set, as by {@link #with(String, Parameter)}.
-     * Any other kind of parameter is returned as is.
+     * Copy of this map with {@code entries} applied as by {@link #with(String, Parameter)}.
+     * Non-maps return {@code this}.
      * @param entries the entries, {@code null} keys are skipped
-     * @return the resulting map, or this if nothing changes
+     * @return the resulting map, or {@code this} if unchanged
      */
     @Contract(pure = true)
     default @NotNull @Unmodifiable Parameter with(@NotNull Map<String, Parameter> entries) {
@@ -280,13 +262,11 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a copy of this list with the entry at the index set. An index past the end extends
-     * the list, filling the gap with {@link #missing()}. Any other kind of parameter is returned as is.
-     * <p>
-     * The memory taken grows with the index, so bound it if it's untrusted.
-     * @param index the zero-based index, a negative one changes nothing
-     * @param value the value, an absent one blanks an existing entry and never extends the list
-     * @return the resulting list, or this if nothing changes
+     * Copy of this list with {@code index} set. Past-end non-absent writes fill gaps with
+     * {@link #missing()} (memory grows with {@code index}); non-lists return {@code this}.
+     * @param index the zero-based index, negative is ignored
+     * @param value the value, absent blanks an existing entry
+     * @return the resulting list, or {@code this} if unchanged
      */
     @Contract(pure = true)
     default @NotNull @Unmodifiable Parameter with(int index, @Nullable Parameter value) {
@@ -294,12 +274,10 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a copy of this list with the pairs set, as by {@link #with(int, Parameter)}.
-     * Any other kind of parameter is returned as is.
-     * <p>
-     * The memory taken grows with the highest index, so bound them if they're untrusted.
-     * @param pairs the index and value pairs, {@code null} pairs and negative indexes are skipped
-     * @return the resulting list, or this if nothing changes
+     * Copy of this list with {@code pairs} set as by {@link #with(int, Parameter)}.
+     * Non-lists return {@code this}.
+     * @param pairs the index/value pairs, {@code null} pairs and negative indexes are skipped
+     * @return the resulting list, or {@code this} if unchanged
      */
     @Contract(pure = true)
     default @NotNull @Unmodifiable Parameter with(@NotNull Collection<? extends IntObjectPair<Parameter>> pairs) {
@@ -307,14 +285,11 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a copy of this list with the value inserted at the index, shifting the later entries.
-     * An index past the end first extends the list with {@link #missing()}. Any other kind of parameter
-     * is returned as is.
-     * <p>
-     * The memory taken grows with the index, so bound it if it's untrusted.
-     * @param index the zero-based index, a negative one changes nothing
-     * @param value the value, an absent one changes nothing
-     * @return the resulting list, or this if nothing changes
+     * Copy of this list with {@code value} inserted at {@code index}, shifting later entries.
+     * Past-end inserts fill gaps with {@link #missing()} (memory grows with {@code index}); non-lists return {@code this}.
+     * @param index the zero-based index, negative is ignored
+     * @param value the value, absent is ignored
+     * @return the resulting list, or {@code this} if unchanged
      */
     @Contract(pure = true)
     default @NotNull @Unmodifiable Parameter withInsert(int index, @Nullable Parameter value) {
@@ -322,14 +297,10 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a copy of this list with each value inserted at its index, as by {@link #withInsert(int, Parameter)},
-     * shifting the later entries. The indexes refer to this list, and values with the same index keep their order.
-     * An index past the end first extends the list with {@link #missing()}. Any other kind of parameter
-     * is returned as is.
-     * <p>
-     * The memory taken grows with the highest index, so bound them if they're untrusted.
-     * @param pairs the index and value pairs, {@code null} pairs, negative indexes and absent values are skipped
-     * @return the resulting list, or this if nothing changes
+     * Copy of this list with each value inserted at its original index as by {@link #withInsert(int, Parameter)}.
+     * Same-index inserts keep order; non-lists return {@code this}.
+     * @param pairs the index/value pairs, {@code null} pairs, negative indexes and absent values are skipped
+     * @return the resulting list, or {@code this} if unchanged
      */
     @Contract(pure = true)
     default @NotNull @Unmodifiable Parameter withInsert(@NotNull Collection<? extends IntObjectPair<Parameter>> pairs) {
@@ -337,8 +308,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Starts a chain of edits of this list, for what {@code with} can't express, like removing entries.
-     * Any other kind of parameter gets an editor that ignores the edits.
+     * Starts a chain of list edits (non-lists get a no-op editor).
      * @return the list editor
      */
     @Contract(pure = true)
@@ -347,8 +317,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Starts a chain of edits of this map, for what {@code with} can't express, like removing keys.
-     * Any other kind of parameter gets an editor that ignores the edits.
+     * Starts a chain of map edits (non-maps get a no-op editor).
      * @return the map editor
      */
     @Contract(pure = true)
@@ -357,7 +326,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Calls the action with each of the {@link #keys()} and the parameter found by it.
+     * Calls {@code action} with each key in {@link #keys()} and its value.
      * @param action the action to call
      */
     default void forKeyed(@NotNull BiConsumer<@NotNull String, @NotNull Parameter> action) {
@@ -365,9 +334,8 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Calls the action with each index from {@code 0} to {@link #count()} exclusive and the parameter found by it.
+     * Calls {@code action} with each index in {@code [0, count())} and its value.
      * @param action the action to call
-     * @see #get(int)
      */
     default void forIndexed(@NotNull IntObjectBiConsumer<@NotNull Parameter> action) {
         for (int i = 0, count = count(); i < count; i++) action.accept(i, get(i));
@@ -376,7 +344,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     /**
      * Looks up a nested parameter by key and returns its {@link #textValue()}.
      * @param key the key to look up
-     * @return the text value, an empty string if the parameter is absent
+     * @return the text value, or empty if absent
      */
     @Contract(pure = true)
     default @NotNull String getText(@NotNull String key) {
@@ -386,7 +354,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     /**
      * Looks up a nested parameter by index and returns its {@link #textValue()}.
      * @param index the index to look up
-     * @return the text value, an empty string if the parameter is absent
+     * @return the text value, or empty if absent
      */
     @Contract(pure = true)
     default @NotNull String getText(int index) {
@@ -396,7 +364,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     /**
      * Looks up a nested parameter by path and returns its {@link #textValue()}.
      * @param path the path to follow
-     * @return the text value, an empty string if the parameter is absent
+     * @return the text value, or empty if absent
      */
     @Contract(pure = true)
     default @NotNull String getText(@NotNull Path path) {
@@ -405,7 +373,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
 
     /**
      * Maps this parameter's {@link #textValue()}.
-     * @param <$Result> the type of the result
+     * @param <$Result> the result type
      * @param mapper the mapper, receiving an empty string for {@link #missing()}
      * @return the mapped result
      */
@@ -413,177 +381,78 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
         return mapper.apply(textValue());
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as an {@code int}.
-     * @return the parsed value, or empty if the value is absent or malformed
-     * @see NumberUtils#parseInt(String)
-     */
+    @Override
     @Contract(pure = true)
     default @NotNull OptionalInt asInt() {
         return NumberUtils.parseInt(textValue());
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as an {@code int}.
-     * @param fallback the fallback, used if the value is absent or malformed
-     * @return the parsed value, or the fallback
-     * @see NumberUtils#parseInt(String, int)
-     */
+    @Override
     @Contract(pure = true)
     default int asInt(int fallback) {
         return NumberUtils.parseInt(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as an {@code int}, with a lazily computed fallback.
-     * @param fallback the supplier of the fallback, called only if the value is absent or malformed
-     * @return the parsed value, or the fallback
-     * @see NumberUtils#parseInt(String, IntSupplier)
-     */
+    @Override
     default int asInt(@NotNull IntSupplier fallback) {
         return NumberUtils.parseInt(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code long}.
-     * @return the parsed value, or empty if the value is absent or malformed
-     * @see NumberUtils#parseLong(String)
-     */
+    @Override
     @Contract(pure = true)
     default @NotNull OptionalLong asLong() {
         return NumberUtils.parseLong(textValue());
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code long}.
-     * @param fallback the fallback, used if the value is absent or malformed
-     * @return the parsed value, or the fallback
-     * @see NumberUtils#parseLong(String, long)
-     */
+    @Override
     @Contract(pure = true)
     default long asLong(long fallback) {
         return NumberUtils.parseLong(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code long}, with a lazily computed fallback.
-     * @param fallback the supplier of the fallback, called only if the value is absent or malformed
-     * @return the parsed value, or the fallback
-     * @see NumberUtils#parseLong(String, LongSupplier)
-     */
+    @Override
     default long asLong(@NotNull LongSupplier fallback) {
         return NumberUtils.parseLong(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code double}.
-     * @return the parsed value, or empty if the value is absent or malformed
-     * @see NumberUtils#parseDouble(String)
-     */
+    @Override
     @Contract(pure = true)
     default @NotNull OptionalDouble asDouble() {
         return NumberUtils.parseDouble(textValue());
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code double}.
-     * @param fallback the fallback, used if the value is absent or malformed
-     * @return the parsed value, or the fallback
-     * @see NumberUtils#parseDouble(String, double)
-     */
+    @Override
     @Contract(pure = true)
     default double asDouble(double fallback) {
         return NumberUtils.parseDouble(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code double}, with a lazily computed fallback.
-     * @param fallback the supplier of the fallback, called only if the value is absent or malformed
-     * @return the parsed value, or the fallback
-     * @see NumberUtils#parseDouble(String, DoubleSupplier)
-     */
+    @Override
     default double asDouble(@NotNull DoubleSupplier fallback) {
         return NumberUtils.parseDouble(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@link TriState} using the {@link TriState.Mapper#NATURAL}.
-     * @return the parsed state, {@link TriState#UNSET} if the value is absent or not recognized
-     * @see TriState#parseNatural(String)
-     */
+    @Override
     @Contract(pure = true)
     default @NotNull TriState asTriState() {
         return TriState.parseNatural(textValue());
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code boolean}: {@code true} or {@code false},
-     * ignoring case. Same as {@code asBoolean(false)}.
-     * @return the parsed value, or {@code false} if the value is absent or not recognized
-     * @see asBoolean(boolean)
-     */
-    @Contract(pure = true)
-    default boolean asBoolean() {
-        return asBoolean(false);
-    }
-
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code boolean}: {@code true} or {@code false},
-     * ignoring case.
-     * @param fallback the fallback, used if the value is absent or not recognized
-     * @return the parsed value, or the fallback
-     * @see BooleanUtils#parseBoolean(String, boolean)
-     */
+    @Override
     @Contract(pure = true)
     default boolean asBoolean(boolean fallback) {
         return BooleanUtils.parseBoolean(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a {@code boolean}, with a lazily computed fallback.
-     * @param fallback the supplier of the fallback, called only if the value is absent or not recognized
-     * @return the parsed value, or the fallback
-     * @see BooleanUtils#parseBoolean(String, BooleanSupplier)
-     */
+    @Override
     default boolean asBoolean(@NotNull BooleanSupplier fallback) {
         return BooleanUtils.parseBoolean(textValue(), fallback);
     }
 
-    /**
-     * Parses this parameter's {@link #textValue()} as a constant of the enum, ignoring case.
-     * @param <$Enum> the type of the enum
-     * @param type the enum class
-     * @return the matching constant, or empty if the value is absent or matches no constant
-     * @see EnumUtils#parseEnum(String, Class)
-     */
-    @Contract(pure = true)
-    default <$Enum extends Enum<$Enum>> @NotNull Optional<$Enum> asEnum(@NotNull Class<$Enum> type) {
-        return EnumUtils.parseEnum(textValue(), type);
-    }
-
-    /**
-     * Parses this parameter's {@link #textValue()} as a constant of the enum, ignoring case.
-     * @param <$Enum> the type of the enum
-     * @param type the enum class
-     * @param fallback the fallback, used if the value is absent or matches no constant
-     * @return the matching constant, or the fallback
-     * @see EnumUtils#parseEnum(String, Class, Enum)
-     */
+    @Override
     @Contract(value = "_, !null -> !null", pure = true)
     default <$Enum extends Enum<$Enum>> @Nullable $Enum asEnum(@NotNull Class<$Enum> type, @Nullable $Enum fallback) {
         return EnumUtils.parseEnum(textValue(), type, fallback);
-    }
-
-    /**
-     * Parses this parameter's {@link #textValue()} as a constant of the fallback's enum, ignoring case.
-     * @param <$Enum> the type of the enum
-     * @param fallback the fallback, which also gives the enum, used if the value is absent or matches no constant
-     * @return the matching constant, or the fallback
-     * @see EnumUtils#parseEnum(String, Enum)
-     */
-    @Contract(pure = true)
-    default <$Enum extends Enum<$Enum>> @NotNull $Enum asEnum(@NotNull $Enum fallback) {
-        return EnumUtils.parseEnum(textValue(), fallback);
     }
 
     /**
@@ -596,8 +465,8 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given string.
-     * @param value the string, {@code null} counts as empty
+     * Returns a plain value of the given string.
+     * @param value the string, {@code null} becomes empty
      * @return the resulting parameter
      */
     @Contract(pure = true)
@@ -608,7 +477,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given number, which {@code asInt()} returns without parsing.
+     * Returns a typed {@code int} plain value.
      * @param value the number
      * @return the resulting parameter
      */
@@ -618,7 +487,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given number, which {@code asLong()} returns without parsing.
+     * Returns a typed {@code long} plain value.
      * @param value the number
      * @return the resulting parameter
      */
@@ -628,7 +497,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given number, which {@code asDouble()} returns without parsing.
+     * Returns a typed {@code double} plain value.
      * @param value the number
      * @return the resulting parameter
      */
@@ -638,10 +507,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given number. {@code Byte}, {@code Short}, {@code Integer},
-     * {@code Long}, {@code Float}, {@code Double}, and {@code BigInteger} fitting in {@code long} are stored
-     * in typed form; any other {@link Number} uses {@link Object#toString()}.
-     * @param value the number, {@code null} counts as empty
+     * Returns a plain value of the given number. Standard boxed primitives and {@code BigInteger}
+     * fitting in {@code long} are stored in typed form; others use {@code toString()}.
+     * @param value the number, {@code null} becomes empty
      * @return the resulting parameter
      */
     @Contract(pure = true)
@@ -662,10 +530,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given boolean, written as {@code true} or {@code false}.
+     * Returns a typed {@code boolean} plain value ({@code true} or {@code false}).
      * @param value the boolean
      * @return the resulting parameter
-     * @see #asTriState()
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofValue(boolean value) {
@@ -673,10 +540,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given state, written as {@code true}, {@code false} or {@code unset}.
-     * @param value the state, {@code null} counts as empty
+     * Returns a typed {@link TriState} plain value.
+     * @param value the state, {@code null} becomes empty
      * @return the resulting parameter
-     * @see #asTriState()
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofValue(@Nullable TriState value) {
@@ -684,10 +550,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a plain value parameter of the given enum constant, written as its name.
-     * @param value the constant, {@code null} counts as empty
+     * Returns a typed enum plain value written as its name.
+     * @param value the constant, {@code null} becomes empty
      * @return the resulting parameter
-     * @see #asEnum(Class)
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofValue(@Nullable Enum<?> value) {
@@ -696,8 +561,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
 
     /**
      * Returns an empty list parameter.
-     * @return the empty parameter
-     * @see #isList()
+     * @return the empty list
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofList() {
@@ -705,10 +569,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a list parameter of the given values.
-     * @param value the values, {@code null} counts as empty, {@code null} and {@link #missing()} ones are skipped
-     * @return the resulting parameter
-     * @see #isList()
+     * Returns a list of the given values.
+     * @param value the values, {@code null} and {@link #missing()} elements are skipped
+     * @return the resulting list
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofList(@Nullable List<Parameter> value) {
@@ -724,8 +587,7 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
 
     /**
      * Returns an empty map parameter.
-     * @return the empty parameter
-     * @see #isMap()
+     * @return the empty map
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofMap() {
@@ -733,10 +595,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Returns a map parameter of the given entries, in their iteration order.
-     * @param value the entries, {@code null} keys and {@code null} or {@link #missing()} values are skipped
-     * @return the resulting parameter
-     * @see #isMap()
+     * Returns a map of the given entries in iteration order.
+     * @param value the entries, {@code null} keys and absent values are skipped
+     * @return the resulting map
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter ofMap(@Nullable Map<String, Parameter> value) {
@@ -751,11 +612,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Parses a list parameter from its top-level form, e.g. {@code value1 value2}. The result for
-     * malformed input is unspecified, use {@link #parseListStrict(String)} to reject it.
+     * Parses a top-level list (e.g. {@code v1 v2}). Malformed input is unspecified; see {@link #parseListStrict(String)}.
      * @param inputStr the string to parse
-     * @return the parsed parameter
-     * @see #parseListStrict(String)
+     * @return the parsed list
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter parseList(@NotNull String inputStr) {
@@ -763,11 +622,11 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Parses a list parameter like {@link #parseList(String)}, but rejects malformed input.
+     * Parses a top-level list, rejecting malformed input.
      * @param inputStr the string to parse
-     * @return the parsed parameter
-     * @throws IllegalArgumentException if the string is malformed: it has an unterminated list, map or quoted string,
-     * a stray closing bracket, a dangling backslash, or a value nested deeper than {@link #MAX_DEPTH}
+     * @return the parsed list
+     * @throws IllegalArgumentException on unterminated constructs, stray closing brackets,
+     * dangling backslashes, or nesting deeper than {@link #MAX_DEPTH}
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter parseListStrict(@NotNull String inputStr) {
@@ -784,11 +643,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Parses a map parameter from its top-level form, e.g. {@code key1:value1 key2:value2}. The result for
-     * malformed input is unspecified, use {@link #parseMapStrict(String)} to reject it.
+     * Parses a top-level map (e.g. {@code k1:v1 k2:v2}). Malformed input is unspecified; see {@link #parseMapStrict(String)}.
      * @param inputStr the string to parse
-     * @return the parsed parameter
-     * @see #parseMapStrict(String)
+     * @return the parsed map
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter parseMap(@NotNull String inputStr) {
@@ -796,11 +653,10 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Parses a map parameter like {@link #parseMap(String)}, but rejects malformed input.
+     * Parses a top-level map, rejecting malformed input.
      * @param inputStr the string to parse
-     * @return the parsed parameter
-     * @throws IllegalArgumentException if the string is malformed: a key has no colon, or see
-     * {@link #parseListStrict(String)} for the rest
+     * @return the parsed map
+     * @throws IllegalArgumentException on keys without a colon or any error listed on {@link #parseListStrict(String)}
      */
     @Contract(pure = true)
     static @NotNull @Unmodifiable Parameter parseMapStrict(@NotNull String inputStr) {
@@ -817,11 +673,10 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Escapes a string for use as a plain value or a key. Backslashes and quotes are escaped,
-     * and the string is quoted if it is empty, starts like {@code <?...>} or a {@code <!...>} comment,
-     * or has whitespace, colons or any of {@code {}[]}.
+     * Escapes a value or key, quoting it if empty, starting with {@code <?} or {@code <!}, or
+     * containing whitespace, colons, or {@code {}[]}.
      * @param value the string to escape
-     * @return the escaped string, {@code value} itself if nothing had to change
+     * @return the escaped string, or {@code value} itself if unchanged
      */
     @Contract(pure = true)
     static @NotNull String escape(@NotNull String value) {
@@ -852,9 +707,9 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * Removes the escaping backslashes: each {@code \x} becomes {@code x}. Quotes are kept.
+     * Removes escaping backslashes ({@code \x} -> {@code x}) while keeping quotes.
      * @param raw the string to unescape
-     * @return the unescaped string, {@code raw} itself if nothing had to change
+     * @return the unescaped string, or {@code raw} itself if unchanged
      */
     @Contract(pure = true)
     static @NotNull String unescape(@NotNull String raw) {
@@ -872,36 +727,35 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
     }
 
     /**
-     * A way to a nested {@link Parameter}, like {@code servers.0.ports.1}. Each step is either a key for
-     * {@link Parameter#get(String)} or an index for {@link Parameter#get(int)}.
+     * Path to a nested {@link Parameter} (e.g. {@code servers.0.ports.1}) of key and index steps.
      */
     @FunctionalInterface
     interface Path {
         /**
-         * The character that separates the steps by default.
+         * Default step separator.
          */
         char DEFAULT_SPLIT = '.';
 
         /**
-         * The path of one empty key, which is what an empty string parses to.
+         * Single empty-key path (what {@code ""} parses to).
          */
         Path EMPTY = new PathImpl.Key("");
 
         /**
-         * The path without steps, which leads to the parameter itself.
+         * Empty-step path resolving to the parameter itself.
          */
         Path THIS = from -> from;
 
         /**
-         * Follows this path from the given parameter.
-         * @param from the parameter to start from
+         * Follows this path from {@code from}.
+         * @param from the starting parameter
          * @return the nested parameter, or {@link #missing()} if any step is absent
          */
         @Contract(pure = true)
         @NotNull Parameter traverse(@NotNull Parameter from);
 
         /**
-         * Parses a path split by {@code '.'}, see {@link #parse(String, char)}.
+         * Parses a path split by {@code '.'}.
          * @param input the path string
          * @return the parsed path
          */
@@ -911,12 +765,10 @@ public sealed interface Parameter extends Parameterizable, Matchable<Parameter> 
         }
 
         /**
-         * Parses a path from steps divided by the {@code split} character. A backslash escapes the
-         * character after it, so a step can have the {@code split} character inside. A step that is a
-         * non-negative {@code int} without leading zeros becomes an index, any other one a key.
-         * Empty input is {@link #EMPTY}, not {@link #THIS}.
+         * Parses a path split by {@code split} (backslash-escaped). Canonical non-negative {@code int}
+         * steps become indexes, others become keys. Empty input returns {@link #EMPTY}.
          * @param input the path string
-         * @param split the character between the steps, other than a backslash
+         * @param split the step separator
          * @return the parsed path
          */
         @Contract(pure = true)
